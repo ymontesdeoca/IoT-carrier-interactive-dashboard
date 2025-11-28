@@ -5,8 +5,8 @@ MKRIoTCarrier carrier;
 
 #include "thingProperties.h"
 
-
-const float TEMP_THRESHOLD = 30.0;
+// ====== PARÁMETROS ======
+const float TEMP_THRESHOLD = 28.0;
 const float TEMP_HYST      = 0.5;
 
 const unsigned long TEMP_READ_MS      = 2000;
@@ -27,16 +27,12 @@ unsigned long lastTouchEvent = 0;
 unsigned long lastScreen     = 0;
 
 // ====== Variables de Control de Eventos ======
-
-// Evento GESTO 
 bool gestureActive = false;       
 unsigned long gestureTimer = 0;   
 
-// Evento TOUCH 3 
 bool buzzerOnlyActive = false;
 unsigned long buzzerOnlyTimer = 0;
 
-// Evento TOUCH 4 
 bool sequenceActive = false;
 int sequenceStep = 0;
 unsigned long sequenceLastStepTime = 0;
@@ -59,14 +55,12 @@ void setup() {
 
   carrier.withCase();
   carrier.begin();
-//Aquí se inicializa el sensor APDS9960, que es el sensor de gestos, color, proximidad y luz que incluye el MKR IoT Carrier Rev2, integra a un procesador ADPS9960 conectado por una I2C
-  if (!APDS.begin()) {//Al llamar APDS.begin(), habilitas el hardware para: Gestos (UP, DOWN, LEFT, RIGHT)
+
+  if (!APDS.begin()) {
     Serial.println("Error al iniciar APDS9960");
   }
 
-  // Mantiene la rotación a la derecha
-  carrier.display.setRotation(2); 
-  
+  carrier.display.setRotation(2);
   carrier.display.fillScreen(ST77XX_BLACK);
 
   carrier.leds.setBrightness(255);
@@ -90,10 +84,10 @@ void setup() {
 void loop() {
   ArduinoCloud.update();
 
-  // 1. Revisar Entradas
   checkGestures();
   checkTouchButtons(); 
 
+  // TOUCH 3
   if (buzzerOnlyActive) {
     if (millis() - buzzerOnlyTimer >= BUZZER_ONLY_DURATION) {
       buzzerOnlyActive = false;
@@ -102,7 +96,7 @@ void loop() {
     }
   }
 
- 
+  // TOUCH 4
   if (sequenceActive) {
     if (millis() - sequenceLastStepTime >= SEQUENCE_SPEED) {
       sequenceLastStepTime = millis();
@@ -119,12 +113,12 @@ void loop() {
       }
     }
   }
-    //
-  // 4. Gestionar GESTO 
+
+  // GESTO
   else if (gestureActive) {
     if (millis() - gestureTimer >= GESTURE_DURATION) {
-      gestureActive = false;//  Esta función apaga el estado del buzzer, evita que este en un bucle
-      carrier.Buzzer.noSound();     //Esta función apaga al actuador físico del buzzer, es 
+      gestureActive = false;
+      carrier.Buzzer.noSound();     
       updateCarrierLedsFromCloud(); 
       Serial.println("Gesto finalizado.");
     }
@@ -139,40 +133,34 @@ void loop() {
 }
 
 // =========================================================
-// GESTO -> 1 LED (Centro) + BUZZER
+// GESTO: 1 LED + BUZZER
 // =========================================================
-//
 void checkGestures() {
-  if (APDS.gestureAvailable()) {//Verifica si hay un sensor disponible para leer desde el procesador APDS9960
-    int gesture = APDS.readGesture();//Lee el gesto que se realice el usuario, este apartado contiene un FIFO, que dentro de su procesador interno (Gesture Engine, donde guarda datos como lo es la intensidad y el tiempo de toma de los datos (son los frames de los gestos))
-//Si el gesto es UP y no hay otros gestos o secuencias activas, se activa
-    if (gesture == GESTURE_UP && !sequenceActive && !gestureActive) {
-      //Se activa, ya que indica que se ha detectado
+  if (APDS.gestureAvailable()) {
+    int gesture = APDS.readGesture();
 
+    if (gesture == GESTURE_UP && !sequenceActive && !gestureActive) {
       
       gestureActive = true;           
       gestureTimer = millis();        
 
       carrier.leds.clear();
-      //Enciende el LED verde en el centro (ítem 2 de la tira de LEDs, representado como
-      carrier.leds.setPixelColor(2, 0, 255, 0); //Detección de movimiento vertical/horizontal --> Encendido de un segundo de un led rojo local y virtual
+      carrier.leds.setPixelColor(2, 0, 255, 0); 
       carrier.leds.show();
-      //Enciende el buzzer por dos segundos
+      
       carrier.Buzzer.sound(2000); 
     }
   }
 }
 
 // =========================================================
-// ACTUALIZACIÓN LEDS DASHBOARD
+// LEDS DASHBOARD
 // =========================================================
-//Aquí se sincroniza el estado físico de los LEDS
 void updateCarrierLedsFromCloud() {
-  if (sequenceActive || gestureActive) return; 
+  if (sequenceActive || gestureActive) return;
 
   carrier.leds.clear(); 
 
-  // TOUCH 0 / ROJO: 5 LEDs
   if (rojo) {
     carrier.leds.fill(carrier.leds.Color(255, 0, 0), 0, 5);
   }
@@ -187,13 +175,12 @@ void updateCarrierLedsFromCloud() {
   carrier.leds.show();
 }
 
-// Callbacks
 void onRojoChange()  { updateCarrierLedsFromCloud(); }
 void onVerdeChange() { updateCarrierLedsFromCloud(); }
 void onAzulChange()  { updateCarrierLedsFromCloud(); }
 
 // =========================================================
-// BOTONES FÍSICOS
+// BOTONES
 // =========================================================
 void checkTouchButtons() {
   carrier.Buttons.update();
@@ -237,7 +224,6 @@ void checkTouchButtons() {
     }
   }
 
-  // Otros botones
   if (carrier.Buttons.onTouchDown(TOUCH1)) {
     lastTouchEvent = millis();
     verde = !verde;
@@ -251,12 +237,13 @@ void checkTouchButtons() {
 }
 
 // =========================================================
-// RELAY / FOCO
+// RELAY / FOCO  (CAMBIADO A RELAY2)
 // =========================================================
 void setRelay(bool on) {
   relayOn = on;
-  if (on) carrier.Relay1.open();
-  else    carrier.Relay1.close();
+
+  if (on) carrier.Relay2.open();
+  else    carrier.Relay2.close();
 }
 
 void onFocoChange() {
@@ -296,20 +283,18 @@ void checkTemperature() {
 void onTemperaturaChange() { }
 
 // =========================================================
-// PANTALLA (Coordenadas Y aumentadas +40)
+// PANTALLA
 // =========================================================
 void updateScreen() {
   carrier.display.fillScreen(ST77XX_BLACK);
   carrier.display.setTextSize(2);
   carrier.display.setTextColor(ST77XX_WHITE);
 
-  // Antes Y=10 -> Ahora Y=50
   carrier.display.setCursor(10, 50);
   carrier.display.println("ESTADOS");
 
   if (sequenceActive) {
      carrier.display.setTextColor(ST77XX_MAGENTA);
-     // Alineado con el titulo en Y=50
      carrier.display.setCursor(130, 50);
      carrier.display.println("SECUEN"); 
      carrier.display.setTextColor(ST77XX_WHITE);
@@ -325,30 +310,25 @@ void updateScreen() {
      carrier.display.setTextColor(ST77XX_WHITE);
   }
 
-  // Antes Y=40 -> Ahora Y=80
   carrier.display.setCursor(10, 80);
   carrier.display.print("R: ");
   carrier.display.println(rojo ? "ON" : "OFF");
 
-  // Antes Y=60 -> Ahora Y=100
   carrier.display.setCursor(10, 100);
   carrier.display.print("G: ");
   carrier.display.println(verde ? "ON" : "OFF");
 
-  // Antes Y=80 -> Ahora Y=120
   carrier.display.setCursor(10, 120);
   carrier.display.print("B: ");
   carrier.display.println(azul ? "ON" : "OFF");
 
-  // Antes Y=110 -> Ahora Y=150
   carrier.display.setCursor(10, 150);
   carrier.display.print("Temp: ");
   carrier.display.print(temperatura, 1);
   carrier.display.println(" C");
 
-  // Antes Y=140 -> Ahora Y=180
   carrier.display.setCursor(10, 180);
   carrier.display.print("Foco: ");
   carrier.display.print(relayOn ? "ON " : "OFF");
-  carrier.display.println(focoManual ? "(MAN)" : "(AUTO)");
+  carrier.display.println(focoManual ? "(MAN)" : "(AUTO)");
 }
